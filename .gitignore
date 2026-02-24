@@ -1,0 +1,31 @@
+# ---- ROS2 / colcon build artifacts ----
+build/
+install/
+log/
+*.log
+
+# ---- Python ----
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+.venv_openvla/
+.ipynb_checkpoints/
+
+# ---- runtime outputs ----
+runs/
+artifacts/
+*.db3
+*.bag
+*.bag.active
+
+# ---- backups / tmp ----
+backups/
+tmp/
+*.bak*
+*~ 
+
+# ---- OS ----
+.DS_Store

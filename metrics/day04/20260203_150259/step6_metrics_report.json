@@ -1,0 +1,17 @@
+{
+  "run_id": "20260203_150259",
+  "action": "/robot/execute_skill",
+  "server_reachable": true,
+  "calls": [
+    {
+      "skill": "hold",
+      "ok": true,
+      "error_code": 0,
+      "error_msg": "",
+      "detail_json": "{\"skill\":\"hold\"}",
+      "latency_sec": 0.0016934871673583984
+    }
+  ],
+  "ts_start": 1770102181.5963633,
+  "ts_end": 1770102181.5980659
+}

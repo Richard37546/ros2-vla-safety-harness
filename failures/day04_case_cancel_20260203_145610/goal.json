@@ -1,0 +1,10 @@
+{
+  "skill_name": "move_to",
+  "joint_names": [
+    "j1"
+  ],
+  "joint_positions": [
+    0.1
+  ],
+  "duration_sec": 3.0
+}

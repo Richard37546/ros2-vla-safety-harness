@@ -1,0 +1,5 @@
+rate_limit_hz: 2.0
+default_timeout_sec: 2.0
+max_retries: 1
+retry_backoff_sec: 0.3
+fallback_skill: "hold"

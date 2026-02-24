@@ -1,0 +1,17 @@
+# Goal
+string skill_name
+string[] joint_names
+float64[] joint_positions
+float32 duration_sec
+float32 timeout_sec
+string args_json
+---
+# Result
+bool success
+int32 error_code
+string error_msg
+string detail_json
+---
+# Feedback
+string status
+float32 progress

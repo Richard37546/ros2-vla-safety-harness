@@ -1,0 +1,310 @@
+#!/usr/bin/env bash
+set -e
+
+WS=/root/ros2_ws_real
+CMD="${1:-day06}"
+KEEP=0
+[[ " $* " == *" --keep "* ]] && KEEP=1
+
+# --- anti-conda / stable env ---
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+unset PYTHONPATH CONDA_PREFIX CONDA_DEFAULT_ENV CONDA_SHLVL
+export ROS2CLI_NO_DAEMON=1
+
+source /opt/ros/humble/setup.bash
+
+need_build=0
+SIM_BIN="$WS/install/lib/minloop_cpp/sim_backend"
+SKILL_BIN="$WS/install/lib/hand_skill_server/skill_server"
+PARAMS="$WS/src/hand_skill_server/config/limits.yaml"
+
+# ensure tools exist
+[ -f "$WS/tools/day06/regression_contract_suite.py" ] || { echo "[FATAL] missing tools/day06/regression_contract_suite.py"; exit 2; }
+
+# check binaries
+[ -x "$SIM_BIN" ] || need_build=1
+[ -x "$SKILL_BIN" ] || need_build=1
+
+build_if_needed() {
+  if [[ $need_build -eq 1 ]]; then
+    echo "[BUILD] missing binaries -> colcon build (merge-install)"
+    cd "$WS"
+    colcon build --merge-install --symlink-install \
+      --packages-select minloop_cpp hand_skill_interfaces hand_skill_server \
+      --event-handlers console_direct+ \
+      --cmake-args -DPython3_EXECUTABLE=/usr/bin/python3
+  fi
+  source "$WS/install/setup.bash"
+}
+
+start_sim() {
+  mkdir -p "$WS/artifacts/day06/pids"
+  if pgrep -f "$SIM_BIN" >/dev/null 2>&1; then
+    echo "[UP] sim_backend already running"
+    return 0
+  fi
+  nohup bash -lc "unset CONDA_PREFIX CONDA_DEFAULT_ENV PYTHONPATH LD_LIBRARY_PATH; export LD_LIBRARY_PATH=\"/opt/ros/humble/lib:$WS/install/lib:/usr/lib/x86_64-linux-gnu:/lib/x86_64-linux-gnu\"; exec \"$SIM_BIN\"" >/tmp/sim_backend.log 2>&1 &
+
+  echo $! > "$WS/artifacts/day06/pids/sim_backend.pid"
+  echo "[UP] sim_backend pid=$(cat "$WS/artifacts/day06/pids/sim_backend.pid") log=/tmp/sim_backend.log"
+}
+
+start_skill() {
+  mkdir -p "$WS/artifacts/day06/pids"
+  if pgrep -f "$SKILL_BIN" >/dev/null 2>&1; then
+    echo "[UP] skill_server already running"
+    return 0
+  fi
+  [ -f "$PARAMS" ] || { echo "[FATAL] params not found: $PARAMS"; exit 3; }
+  nohup "$SKILL_BIN" --ros-args --params-file "$PARAMS" >/tmp/skill_server.log 2>&1 &
+  echo $! > "$WS/artifacts/day06/pids/skill_server.pid"
+  echo "[UP] skill_server pid=$(cat "$WS/artifacts/day06/pids/skill_server.pid") log=/tmp/skill_server.log"
+}
+
+gate_3proc() {
+  # /robot/state must publish
+  for _ in $(seq 1 30); do
+    ros2 topic echo /robot/state --once >/dev/null 2>&1 && break || sleep 0.2
+  done
+  ros2 topic echo /robot/state --once >/dev/null 2>&1 || { echo "[FATAL] /robot/state not available"; exit 10; }
+
+  # /robot/execute_skill must exist
+  for _ in $(seq 1 30); do
+    ros2 action list -t 2>/dev/null | grep -q "/robot/execute_skill" && break || sleep 0.2
+  done
+  ros2 action list -t 2>/dev/null | grep -q "/robot/execute_skill" || { echo "[FATAL] /robot/execute_skill not found"; exit 11; }
+
+  echo "[PASS] Gate OK (state + execute_skill)"
+}
+
+down_all() {
+  for f in "$WS/artifacts/day06/pids/"*.pid; do
+    [ -f "$f" ] || continue
+    pid=$(cat "$f" || true)
+    if [[ -n "${pid:-}" ]] && kill -0 "$pid" >/dev/null 2>&1; then
+      kill "$pid" >/dev/null 2>&1 || true
+      echo "[DOWN] killed $(basename "$f") pid=$pid"
+    fi
+  done
+}
+
+# =========================
+# Day07: OpenVLA slot-in eval (one-click)
+# =========================
+OPENVLA_VENV_PY="/root/autodl-tmp/openvla/.venv_openvla/bin/python"
+OPENVLA_LOG="/tmp/openvla_server.log"
+OPENVLA_PID="$WS/artifacts/day07/pids/openvla_server.pid"
+OPENVLA_URL_DEFAULT="http://127.0.0.1:8008/act_contract"
+
+openvla_up() {
+  mkdir -p "$WS/artifacts/day07/pids"
+  if [ -f "$OPENVLA_PID" ] && kill -0 "$(cat "$OPENVLA_PID")" 2>/dev/null; then
+    echo "[UP] openvla_server already running"
+    return 0
+  fi
+  echo "[UP] openvla_server starting..."
+  nohup env \
+    PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True OPENVLA_SKIP_MODEL=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_ENDPOINT=https://hf-mirror.com HF_HOME=/root/autodl-tmp/hf HF_HUB_DISABLE_XET=1 \
+    OPENVLA_MODEL_ID="openvla/openvla-7b" OPENVLA_DEVICE="cuda" OPENVLA_DTYPE="float16" \
+    "$OPENVLA_VENV_PY" -m uvicorn tools.openvla_server.policy_server:app --host 127.0.0.1 --port 8008 \
+    >"$OPENVLA_LOG" 2>&1 &
+  echo $! > "$OPENVLA_PID"
+  echo "[UP] openvla_server pid=$(cat "$OPENVLA_PID") log=$OPENVLA_LOG"
+
+  for i in $(seq 1 60); do
+    if curl -fsS http://127.0.0.1:8008/health >/dev/null 2>&1; then
+      echo "[OK] openvla_server healthy"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "[FATAL] openvla_server not healthy, see $OPENVLA_LOG"
+  tail -n 200 "$OPENVLA_LOG" || true
+  return 1
+}
+
+openvla_down() {
+  if [ -f "$OPENVLA_PID" ]; then
+    pid=$(cat "$OPENVLA_PID")
+    if kill -0 "$pid" 2>/dev/null; then
+      kill -TERM "$pid" 2>/dev/null || true
+      sleep 1
+      kill -KILL "$pid" 2>/dev/null || true
+      echo "[DOWN] killed openvla_server pid=$pid"
+    fi
+    rm -f "$OPENVLA_PID"
+  fi
+}
+
+day07_full() {
+  set -e
+  RUN_ID="${RUN_ID:-$(date +%Y%m%d_%H%M%S)}"
+  echo "[DAY07] RUN_ID=$RUN_ID"
+
+  mkdir -p "$WS/artifacts/day07"
+  LOCK="$WS/artifacts/day07/day07_full.lock"
+  if [ -f "$LOCK" ]; then echo "[FATAL] day07_full already running (lock=$LOCK)"; exit 1; fi
+  echo $$ > "$LOCK"
+  trap 'rm -f "${LOCK:-/root/ros2_ws_real/artifacts/day07/day07_full.lock}"' EXIT
+
+  ./hand_run up
+
+  for i in $(seq 1 30); do
+    if ros2 topic list | grep -q "^/robot/state$"; then
+      echo "[OK] /robot/state available"
+      break
+    fi
+    sleep 1
+  done
+  ros2 topic list | grep -q "^/robot/state$" || { echo "[FATAL] /robot/state not available"; exit 1; }
+
+  openvla_up
+
+  # openvla_act_smoke: fail fast if /act not reachable
+  curl -fsS -X POST http://127.0.0.1:8008/act_contract -H "Content-Type: application/json" \
+    -d '{"instruction":"hold","obs":{"t":0,"joint_names":[],"pos":[],"vel":[],"eff":[]}}' \
+    >/tmp/openvla_act_smoke.json 2>/dev/null \
+    || { echo "[FATAL] openvla /act not responding. tail log:"; tail -n 120 "$OPENVLA_LOG" || true; exit 1; }
+
+  ./hand_py tools/eval/capture_evalset.py --out eval/evalset_v0.jsonl --n 30 --hz 10
+  ./hand_py tools/eval/run_eval.py --policy rule  --evalset eval/evalset_v0.jsonl --run_id "$RUN_ID"
+  OPENVLA_URL="${OPENVLA_URL:-'"$OPENVLA_URL_DEFAULT"'}" \
+    ./hand_py tools/eval/run_eval.py --policy model --evalset eval/evalset_v0.jsonl --run_id "$RUN_ID" --enable_fallback
+
+  ./hand_py tools/eval/ab_report.py --run_id "$RUN_ID" \
+    --rule runs/"$RUN_ID"/rule/metrics.json \
+    --model runs/"$RUN_ID"/model/metrics.json \
+    --trace_rule runs/"$RUN_ID"/rule/trace.jsonl \
+    --trace_model runs/"$RUN_ID"/model/trace.jsonl \
+    --failures_out failures/failures_v0_2.jsonl \
+    --out runs/"$RUN_ID"/ab_report.md
+
+  openvla_down
+  ./hand_run down
+
+  rm -f "$LOCK"
+  echo "[OK] day07_full done -> runs/$RUN_ID/ab_report.md"
+}
+
+
+case "$CMD" in
+  up)
+    build_if_needed
+    start_sim
+    start_skill
+    gate_3proc
+    echo "[OK] services up"
+    ;;
+
+  day07_full)
+    day07_full
+    exit $?
+    ;;
+  down)
+    down_all
+    echo "[OK] services down"
+    ;;
+  day06)
+    build_if_needed
+    start_sim
+    start_skill
+    gate_3proc
+
+    export RUN_ID="${RUN_ID:-day06_$(date +%Y%m%d_%H%M%S)}"
+    OUT="$WS/metrics/day06/$RUN_ID"
+    mkdir -p "$OUT"
+
+    /usr/bin/python3 "$WS/tools/day06/regression_contract_suite.py" --out "$OUT"
+    echo "[OK] artifacts:"
+    ls -la "$OUT"
+
+    if [[ $KEEP -eq 0 ]]; then
+      down_all
+      echo "[OK] done (auto-down). use: ./hand_run day06 --keep  to keep services running"
+    else
+      echo "[OK] done (kept running). stop with: ./hand_run down"
+    fi
+    ;;
+  day06_full)
+    build_if_needed
+    start_sim
+    start_skill
+    gate_3proc
+
+    # default: 5 runs => 10 cases
+    N_RUNS="${N_RUNS:-5}"
+    KEEP_FULL=0
+    [[ " $* " == *" --keep "* ]] && KEEP_FULL=1
+
+    "$WS/tools/day06/finalize_day06.sh" "$N_RUNS" "$KEEP_FULL"
+
+    if [[ $KEEP_FULL -eq 0 ]]; then
+      down_all
+      echo "[OK] done day06_full (auto-down). use: ./hand_run day06_full --keep"
+    else
+      echo "[OK] done day06_full (kept running). stop with: ./hand_run down"
+    fi
+    ;;
+
+  *)
+    echo "Usage:"
+    echo "  ./hand_run up"
+    echo "  ./hand_run day06 [--keep]"
+    echo "  ./hand_run down"
+    exit 1
+    ;;
+esac
+
+
+openvla_down() {
+  if [ -f "$OPENVLA_PID" ]; then
+    pid=$(cat "$OPENVLA_PID")
+    if kill -0 "$pid" 2>/dev/null; then
+      kill -TERM "$pid" 2>/dev/null || true
+      sleep 1
+      kill -KILL "$pid" 2>/dev/null || true
+      echo "[DOWN] killed openvla_server pid=$pid"
+    fi
+    rm -f "$OPENVLA_PID"
+  fi
+}
+
+day07_full() {
+  set -e
+  RUN_ID="${RUN_ID:-$(date +%Y%m%d_%H%M%S)}"
+  echo "[DAY07] RUN_ID=$RUN_ID"
+
+  ./hand_run up
+
+  # gate: /robot/state must exist
+  for i in $(seq 1 30); do
+    if ros2 topic list | grep -q "^/robot/state$"; then
+      echo "[OK] /robot/state available"
+      break
+    fi
+    sleep 1
+  done
+  ros2 topic list | grep -q "^/robot/state$" || { echo "[FATAL] /robot/state not available"; exit 1; }
+
+  openvla_up
+
+  # evalset + AB
+  ./hand_py tools/eval/capture_evalset.py --out eval/evalset_v0.jsonl --n 30 --hz 10
+  ./hand_py tools/eval/run_eval.py --policy rule  --evalset eval/evalset_v0.jsonl --run_id "$RUN_ID"
+  OPENVLA_URL="${OPENVLA_URL:-'"$OPENVLA_URL_DEFAULT"'}" \
+    ./hand_py tools/eval/run_eval.py --policy model --evalset eval/evalset_v0.jsonl --run_id "$RUN_ID" --enable_fallback
+
+  ./hand_py tools/eval/ab_report.py --run_id "$RUN_ID" \
+    --rule runs/"$RUN_ID"/rule/metrics.json \
+    --model runs/"$RUN_ID"/model/metrics.json \
+    --trace_rule runs/"$RUN_ID"/rule/trace.jsonl \
+    --trace_model runs/"$RUN_ID"/model/trace.jsonl \
+    --failures_out failures/failures_v0_2.jsonl \
+    --out runs/"$RUN_ID"/ab_report.md
+
+  openvla_down
+  ./hand_run down
+
+  echo "[OK] day07_full done -> runs/$RUN_ID/ab_report.md"
+}
+

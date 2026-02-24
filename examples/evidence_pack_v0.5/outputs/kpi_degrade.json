@@ -1,0 +1,35 @@
+{
+  "inputs": {
+    "rid_rule": "day08_rule_act_only_expected_20260215_140611",
+    "rid_model": "day08_model_act_only_expected_20260215_140611",
+    "trace_rule": "runs/day08_rule_act_only_expected_20260215_140611/rule/trace.jsonl",
+    "trace_model": "runs/day08_model_act_only_expected_20260215_140611/model/trace.jsonl"
+  },
+  "kpi": {
+    "definition": "model_exec_success_rate >= 0.8 * rule_exec_success_rate",
+    "rule_exec_success_rate": 1.0,
+    "model_exec_success_rate": 1.0,
+    "pass": true
+  },
+  "supporting_metrics": {
+    "rule": {
+      "total": 20,
+      "exec_success_rate": 1.0,
+      "fallback_rate": 0.0,
+      "mismatch_rate": 0.0,
+      "policy_latency_ms_mean": 0,
+      "total_latency_ms_mean": 761.85
+    },
+    "model": {
+      "total": 20,
+      "exec_success_rate": 1.0,
+      "fallback_rate": 0.0,
+      "mismatch_rate": 0.0,
+      "policy_latency_ms_mean": 349.75,
+      "total_latency_ms_mean": 1108.55
+    }
+  },
+  "notes": {
+    "kpi_scope": "KPI compare uses Day8 normal runs only (exclude fault-injection run)."
+  }
+}

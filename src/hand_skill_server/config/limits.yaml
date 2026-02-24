@@ -1,0 +1,4 @@
+hand_skill_server:
+  ros__parameters:
+    joint_limit_min: -2.5
+    joint_limit_max:  2.5

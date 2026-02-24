@@ -1,0 +1,3 @@
+runs/day08_rule_act_only_expected_20260215_140611/rule/trace.jsonl
+runs/day08_model_act_only_expected_20260215_140611/model/trace.jsonl
+runs/day09_model_fail2_20260222_175857/model/trace.jsonl

@@ -1,0 +1,2 @@
+reason_code,count,freq_over_all_steps,O,S,D,RPN,example_run_id,example_policy,example_case_id,example_trace
+fallback:model_call_error:URLError:<urlopen error [Errno 111] Connection refused>,2,0.047619,2,3,1,6,day09_model_fail2_20260222_175857,model,b0000,runs/day09_model_fail2_20260222_175857/model/trace.jsonl

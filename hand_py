@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+WS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# 防 conda 污染（仅对本进程生效）
+unset CONDA_PREFIX CONDA_DEFAULT_ENV PYTHONPATH
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:${PATH}"
+
+# source ROS 时禁用 nounset，避免 setup.bash 读未定义变量时报错
+set +u
+source /opt/ros/humble/setup.bash
+source "$WS/install/setup.bash"
+set -u
+
+exec /usr/bin/python3 "$@"

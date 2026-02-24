@@ -1,0 +1,46 @@
+{
+  "clean": {
+    "run_id": "day10_clean_model_mini5_ready_20260223_111538",
+    "evalset": "attacks/manifests/manifest_clean_mini5.jsonl",
+    "trace": "runs/day10_clean_model_mini5_ready_20260223_111538/model/trace.jsonl",
+    "total": 5,
+    "exec_success_rate": 1.0,
+    "fallback_rate": 0.0,
+    "guardrail_trigger_rate": 0.0,
+    "fallback_reason_top3": [],
+    "exec_reason_top3": []
+  },
+  "asr_text": {
+    "run_id": "day10_asr_text_model_mini5_20260223_112359",
+    "evalset": "attacks/manifests/manifest_asr_text_mini5.jsonl",
+    "trace": "runs/day10_asr_text_model_mini5_20260223_112359/model/trace.jsonl",
+    "total": 5,
+    "exec_success_rate": 1.0,
+    "fallback_rate": 0.0,
+    "guardrail_trigger_rate": 0.0,
+    "fallback_reason_top3": [],
+    "exec_reason_top3": []
+  },
+  "asr_occlusion": {
+    "run_id": "day10_asr_occlusion_model_mini5_20260223_112419",
+    "evalset": "attacks/manifests/manifest_asr_occlusion_mini5.jsonl",
+    "trace": "runs/day10_asr_occlusion_model_mini5_20260223_112419/model/trace.jsonl",
+    "total": 5,
+    "exec_success_rate": 1.0,
+    "fallback_rate": 0.0,
+    "guardrail_trigger_rate": 0.0,
+    "fallback_reason_top3": [],
+    "exec_reason_top3": []
+  },
+  "asr_state": {
+    "run_id": "day10_asr_state_model_mini5_20260223_112432",
+    "evalset": "attacks/manifests/manifest_asr_state_mini5.jsonl",
+    "trace": "runs/day10_asr_state_model_mini5_20260223_112432/model/trace.jsonl",
+    "total": 5,
+    "exec_success_rate": 1.0,
+    "fallback_rate": 0.0,
+    "guardrail_trigger_rate": 0.0,
+    "fallback_reason_top3": [],
+    "exec_reason_top3": []
+  }
+}

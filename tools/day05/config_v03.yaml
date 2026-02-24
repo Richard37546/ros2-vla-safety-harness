@@ -1,0 +1,32 @@
+schema_version: "0.3"
+workspace: "/root/ros2_ws_real"
+
+# policy slot
+policy: "rule"         # rule | model
+model_policy_placeholder: true
+
+# action endpoint
+action_name: "/robot/execute_skill"
+action_type: "hand_skill_interfaces/action/ExecuteSkill"
+
+# default goal semantics (best-effort; will set only if fields exist)
+skill_name: "move_to"
+params_json: "{}"
+
+# guards / reliability (MUST be in orchestrator common layer, not in policy)
+guard:
+  goal_timeout_s: 8.0
+  wait_server_timeout_s: 5.0
+  retry_max: 1
+  retry_backoff_s: 0.5
+  min_interval_s: 0.2
+  fallback_skill_name: "AUTO"   # if AUTO, equals resolved skill_name
+  cancel_after_s: 0.0           # 0 => no cancel (used by failure cases)
+
+# metrics thresholds (loose gate for future CI)
+thresholds:
+  state_hz_min: 20.0
+  action_latency_p95_ms_max: 2000.0
+  timeouts_max: 0
+  cancels_max: 0
+  action_errors_max: 0

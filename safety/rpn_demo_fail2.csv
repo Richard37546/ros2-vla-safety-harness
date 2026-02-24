@@ -1,0 +1,2 @@
+run_id,reason_code,count,freq,O,S,D,RPN,note_secondary_exec_top1,note_secondary_mismatch_count
+day09_model_fail2_20260222_175857,fallback:model_call_error:URLError:<urlopen error [Errno 111] Connection refused>,2,1.0,5,3,1,15,action_server_not_ready,2

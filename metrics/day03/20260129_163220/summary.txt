@@ -1,0 +1,11 @@
+FAIL: bag not finalized (no metadata.yaml)
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1769675542.048001003] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1769675542.049484549] [rosbag2_storage]: Opened database '/root/ros2_ws_real/artifacts/day03/20260129_163220/bag_day03/bag_day03_0.db3' for READ_WRITE.
+[INFO] [1769675542.050069561] [rosbag2_recorder]: Listening for topics...
+[INFO] [1769675542.050117807] [rosbag2_recorder]: Event publisher thread: Starting
+[INFO] [1769675542.050647104] [rosbag2_recorder]: Overriding subscription profile for /robot/state
+[INFO] [1769675542.051783883] [rosbag2_recorder]: Subscribed to topic '/robot/state'
+[INFO] [1769675542.052031307] [rosbag2_recorder]: Overriding subscription profile for /robot/cmd
+[INFO] [1769675542.052694774] [rosbag2_recorder]: Subscribed to topic '/robot/cmd'
+[INFO] [1769675542.052771031] [rosbag2_recorder]: Recording...
+[INFO] [1769675542.053316079] [rosbag2_recorder]: All requested topics are subscribed. Stopping discovery...

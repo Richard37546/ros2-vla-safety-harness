@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "error_code": 1,
+  "error_msg": "joint_names/positions mismatch or empty",
+  "detail_json": "{\"skill\":\"move_to\",\"stage\":\"validate\"}"
+}

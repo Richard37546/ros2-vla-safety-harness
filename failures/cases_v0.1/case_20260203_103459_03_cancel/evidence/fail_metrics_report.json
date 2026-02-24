@@ -1,0 +1,64 @@
+{
+  "schema_version": "0.3",
+  "run_id": "fail_cancel_20260203_114256",
+  "timestamp_utc": "2026-02-03T11:42:57Z",
+  "version": {
+    "workspace": "/root/ros2_ws_real",
+    "git_commit": "unknown",
+    "ros_distro": "humble",
+    "python": "3.10.12",
+    "uname": "Linux-5.15.0-136-generic-x86_64-with-glibc2.35"
+  },
+  "config_summary": {
+    "policy": "rule",
+    "action_name": "/robot/execute_skill",
+    "action_type": "hand_skill_interfaces/action/ExecuteSkill",
+    "skill_name": "move_to",
+    "goal_timeout_s": 8.0,
+    "retry_max": 1
+  },
+  "metrics": {
+    "state_hz": 9.97088825759827,
+    "action_latency_ms": {
+      "p50": 105.87692260742188,
+      "p95": 106.96148872375488,
+      "n": 2
+    },
+    "counts": {
+      "timeouts": 0,
+      "cancels": 0,
+      "action_errors": 2,
+      "exceptions": 0
+    },
+    "checks": {
+      "state_hz": {
+        "pass": false,
+        "observed": 9.97088825759827,
+        "threshold_min": 20.0
+      },
+      "action_latency_p95_ms": {
+        "pass": true,
+        "p50": 105.87692260742188,
+        "p95": 106.96148872375488,
+        "threshold_max": 2000.0
+      },
+      "timeouts": {
+        "pass": true,
+        "observed": 0,
+        "threshold_max": 0
+      },
+      "cancels": {
+        "pass": true,
+        "observed": 0,
+        "threshold_max": 0
+      },
+      "action_errors": {
+        "pass": false,
+        "observed": 2,
+        "threshold_max": 0
+      }
+    }
+  },
+  "pass": false,
+  "notes": []
+}
