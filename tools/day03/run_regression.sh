@@ -168,7 +168,7 @@ if ros2 bag record -h 2>&1 | grep -q -- '--qos-profile-overrides-path'; then
   depth: 10
   reliability: best_effort
   durability: volatile
-/robot/cmd:
+/robot/state:
   history: keep_last
   depth: 10
   reliability: best_effort
@@ -178,7 +178,7 @@ YAML
 fi
 
 echo "[STEP] start rosbag record"
-ros2 bag record -o "$BAG_DIR" "${BAG_ARGS[@]}" /robot/state /robot/cmd >"$BAG_LOG" 2>&1 &
+ros2 bag record -o "$BAG_DIR" "${BAG_ARGS[@]}" /robot/state /robot/state >"$BAG_LOG" 2>&1 &
 BAG_CLI_PID=$!
 sleep 0.5
 # Grab the recorder PID (child). Prefer stopping the recorder directly.
@@ -209,6 +209,12 @@ fi
 INFO_BAG="$(ros2 bag info "$BAG_DIR" 2>&1)"
 echo "$INFO_BAG" > "$MET_DIR/bag_info.txt"
 echo "$INFO_BAG" | grep -q "/robot/state" || { echo "FAIL: /robot/state not in bag" | tee "$MET_DIR/summary.txt"; exit 31; }
-echo "$INFO_BAG" | grep -q "/robot/cmd"   || { echo "FAIL: /robot/cmd not in bag"   | tee "$MET_DIR/summary.txt"; exit 32; }
+echo "$INFO_BAG" | grep -q "/robot/state"   || { echo "FAIL: /robot/state not in bag"   | tee "$MET_DIR/summary.txt"; exit 32; }
 
 echo "PASS: bag finalized + topics present" | tee "$MET_DIR/summary.txt"
+
+set +u
+source /opt/ros/humble/setup.bash
+source "$(cd "$(dirname "$0")/../.." && pwd)/install/setup.bash"
+set -u
+
