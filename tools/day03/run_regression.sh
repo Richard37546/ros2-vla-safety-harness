@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-WS=/root/ros2_ws_real
+WS="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$WS"
 
 # ---------- 0) 强力清理残留 ----------
@@ -15,6 +15,7 @@ pkill -f "ros2 run minloop_py" 2>/dev/null || true
 set -e
 
 # ---------- 1) 防 conda/miniconda 干扰 ----------
+unset CONDA_PREFIX CONDA_DEFAULT_ENV || true
 if echo "${PATH:-}" | tr ':' '\n' | grep -q "/root/miniconda3/bin"; then
   export PATH="$(echo "$PATH" | tr ':' '\n' | grep -v "/root/miniconda3/bin" | paste -sd: -)"
 fi
@@ -22,6 +23,7 @@ export COLCON_PYTHON_EXECUTABLE=/usr/bin/python3
 export AMENT_PYTHON_EXECUTABLE=/usr/bin/python3
 export Python3_EXECUTABLE=/usr/bin/python3
 
+unset LD_LIBRARY_PATH LD_PRELOAD || true
 # ---------- 2) 清理 overlay 污染（关键：你 env.txt 里 ROS_PACKAGE_PATH 已经串到别的 ws 了） ----------
 unset AMENT_PREFIX_PATH || true
 unset CMAKE_PREFIX_PATH || true
@@ -33,6 +35,9 @@ unset PYTHONPATH || true
 set +u
 source /opt/ros/humble/setup.bash
 source "$WS/install/setup.bash"
+# keep ROS2 libs, drop conda libs
+LD_LIBRARY_PATH="$(echo "${LD_LIBRARY_PATH:-}" | tr ':' '\n' | grep -v '/root/miniconda3' | paste -sd: -)"
+export LD_LIBRARY_PATH="/opt/ros/humble/lib:/opt/ros/humble/local/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export ROS_PACKAGE_PATH="$WS/install/share:/opt/ros/humble/share"
 set -u
 
@@ -90,11 +95,13 @@ if [ -x "$CORE_BIN" ]; then
   "$CORE_BIN" >"$CORE_LOG" 2>&1 &
 else
   echo "[STEP] start core"
+  unset LD_PRELOAD CONDA_PREFIX CONDA_DEFAULT_ENV || true
 ros2 run robot_core_cpp robot_core_node >"$CORE_LOG" 2>&1 &
 fi
 sleep 0.5
 
 # ---------- 6) 门禁：用 rclpy 真收 1 条 /robot/state（完全不依赖 ros2 CLI graph） ----------
+set +e
 /usr/bin/python3 - <<'PY' >"$WAIT_LOG" 2>&1
 import os, time, sys, traceback
 import rclpy
@@ -130,8 +137,8 @@ except Exception:
     traceback.print_exc()
     sys.exit(2)
 PY
-
 RC=$?
+set -e
 if [ "$RC" -ne 0 ]; then
   echo "FAIL: /robot/state appeared but no messages received (rclpy waiter rc=$RC)" | tee "$MET_DIR/summary.txt"
   echo "--- env.txt ---" | tee -a "$MET_DIR/summary.txt"

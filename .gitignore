@@ -29,3 +29,11 @@ tmp/
 
 # ---- OS ----
 .DS_Store
+
+# colcon outputs
+build/
+log/
+
+# big runtime artifacts (keep only summary.txt / metadata.yaml)
+artifacts/**/bag_*/**/*.db3
+artifacts/**/bag_*/**/*.sqlite3

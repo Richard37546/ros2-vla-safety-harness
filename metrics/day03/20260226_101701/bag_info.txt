@@ -1,0 +1,10 @@
+
+Files:             bag_day03_0.db3
+Bag size:          113.4 KiB
+Storage id:        sqlite3
+Duration:          15.139259680s
+Start:             Feb 26 2026 10:17:03.476284279 (1772072223.476284279)
+End:               Feb 26 2026 10:17:18.615543959 (1772072238.615543959)
+Messages:          773
+Topic information: Topic: /robot/state | Type: sensor_msgs/msg/JointState | Count: 758 | Serialization Format: cdr
+                   Topic: /robot/cmd | Type: trajectory_msgs/msg/JointTrajectory | Count: 15 | Serialization Format: cdr

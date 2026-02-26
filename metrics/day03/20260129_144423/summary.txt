@@ -1,1 +1,0 @@
-FAIL: /robot/state not in bag
