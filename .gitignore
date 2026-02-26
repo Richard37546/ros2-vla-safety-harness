@@ -37,3 +37,15 @@ log/
 # big runtime artifacts (keep only summary.txt / metadata.yaml)
 artifacts/**/bag_*/**/*.db3
 artifacts/**/bag_*/**/*.sqlite3
+
+# colcon outputs
+build/
+log/
+
+build/
+log/
+install/
+**/__pycache__/
+
+# accidental literal env-var folders
+\${WS}/

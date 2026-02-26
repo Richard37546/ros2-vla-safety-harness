@@ -1,0 +1,47 @@
+{
+  "schema_version": "day4.v0.2",
+  "run_id": "20260226_135002",
+  "ts": 1772085005.2354574,
+  "env": {
+    "env_txt_path": "/root/ros2_ws_v05_clean/metrics/day04/20260226_135002/env.txt",
+    "env_txt_present": true,
+    "env_preview": [
+      "RUN_ID=20260226_135002",
+      "DATE=2026-02-26T13:50:03+08:00",
+      "UNAME=Linux autodl-container-0e1541aaed-ea801d8d 5.15.0-136-generic #147-Ubuntu SMP Sat Mar 15 15:53:30 UTC 2025 x86_64 x86_64 x86_64 GNU/Linux",
+      "WHICH_PY=/usr/bin/python3",
+      "Python 3.10.12",
+      "WS=/root/ros2_ws_v05_clean",
+      "AMENT_PREFIX_PATH=/root/ros2_ws_v05_clean/install:/root/ros2_ws_v05_clean/install:/root/autodl-tmp/ros2_hand_ws/install:/opt/ros/humble",
+      "CMAKE_PREFIX_PATH=/root/ros2_ws_v05_clean/install:/opt/ros/humble:/root/ros2_ws_v05_clean/install:/root/autodl-tmp/ros2_hand_ws/install",
+      "PYTHONPATH=/root/ros2_ws_v05_clean/build/hand_orchestrator:/root/ros2_ws_v05_clean/src/hand_orchestrator:/root/ros2_ws_v05_clean/install/local/lib/python3.10/dist-packages:/root/ros2_ws_v05_clean/install/lib/python3.10/site-packages:/root/ros2_ws_v05_clean/build/hand_orchestrator:/root/ros2_ws_v05_clean/install/local/lib/python3.10/dist-packages:/root/ros2_ws_v05_clean/install/lib/python3.10/site-packages:/root/autodl-tmp/ros2_hand_ws/install/local/lib/python3.10/dist-packages:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages"
+    ]
+  },
+  "skill_stack": {
+    "action_name": "/robot/execute_skill",
+    "server_reachable": true,
+    "calls": [
+      {
+        "skill": "hold",
+        "ok": true,
+        "error_code": 0,
+        "error_msg": "",
+        "detail_json": "{\"skill\":\"hold\"}",
+        "latency_sec": 0.0224001407623291
+      }
+    ],
+    "step6_report_path": "/root/ros2_ws_v05_clean/metrics/day04/20260226_135002/step6_metrics_report.json"
+  },
+  "logs": {
+    "skill_server_log": "/root/ros2_ws_v05_clean/artifacts/day04/20260226_135002/logs/skill_server.log",
+    "orchestrator_log": "/root/ros2_ws_v05_clean/artifacts/day04/20260226_135002/logs/orchestrator.log"
+  },
+  "bag_integrity": {
+    "metadata_yaml_exists": false,
+    "metadata_yaml_path": "/root/ros2_ws_v05_clean/artifacts/day04/20260226_135002/bag/metadata.yaml"
+  },
+  "summary": {
+    "any_call_ok": true,
+    "num_calls": 1
+  }
+}

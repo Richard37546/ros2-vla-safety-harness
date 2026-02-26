@@ -1,7 +1,0 @@
-{
-  "run_id": "day06_20260208_232826_4",
-  "pass": true,
-  "success_tests": 1,
-  "failed_tests": 1,
-  "notes": "TEST2 should fail by design (failure-path)."
-}

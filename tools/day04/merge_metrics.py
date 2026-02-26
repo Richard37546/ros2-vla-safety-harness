@@ -7,7 +7,7 @@ def read_json(p: Path):
     return json.loads(p.read_text(encoding="utf-8"))
 
 def main():
-    ws = Path("/root/ros2_ws_real")
+    ws = Path(os.environ.get("WS", str(Path(__file__).resolve().parents[2])))
     run_id = os.environ.get("RUN_ID", "").strip().strip("\"'") or time.strftime("%Y%m%d_%H%M%S")
     outdir = ws / "metrics" / "day04" / run_id
     outdir.mkdir(parents=True, exist_ok=True)

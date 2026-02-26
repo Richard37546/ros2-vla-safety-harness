@@ -9,12 +9,17 @@ import yaml
 from .skill_client import SkillClient, RateLimiter
 
 def main():
-    ws = "/root/ros2_ws_real"
+    ws = os.environ.get("WS")
+    if not ws:
+        # .../src/hand_orchestrator/hand_orchestrator/demo.py -> parents[4] is repo root
+        ws = str(Path(__file__).resolve().parents[4])
+    ws = str(Path(ws).resolve())
     run_id = (os.environ.get("RUN_ID") or "").strip().strip("\"'") or time.strftime("%Y%m%d_%H%M%S")
-    outdir = Path(f"{ws}/metrics/day04/{run_id}")
+    outdir = Path(ws) / "metrics" / "day04" / run_id
     outdir.mkdir(parents=True, exist_ok=True)
 
-    cfg = yaml.safe_load(open(f"{ws}/src/hand_orchestrator/config/orchestrator.yaml", "r", encoding="utf-8"))
+    cfg_path = Path(ws) / "src" / "hand_orchestrator" / "config" / "orchestrator.yaml"
+    cfg = yaml.safe_load(open(cfg_path, "r", encoding="utf-8"))
     rate_hz = float(cfg.get("rate_limit_hz", 2.0))
     default_timeout = float(cfg.get("default_timeout_sec", 2.0))
     max_retries = int(cfg.get("max_retries", 1))
@@ -62,7 +67,7 @@ def main():
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
     if not any(c["ok"] for c in report["calls"]):
-        fail_dir = Path(f"{ws}/failures/day04_step6_{run_id}")
+        fail_dir = Path(ws) / "failures" / f"day04_step6_{run_id}"
         fail_dir.mkdir(parents=True, exist_ok=True)
         (fail_dir / "README.md").write_text(
             f"""# Failure Case (Day4 Step6) {run_id}
