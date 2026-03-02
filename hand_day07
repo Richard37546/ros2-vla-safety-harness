@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+WS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$WS"
+
+# ---- Preflight: never inherit weird env after weeks ----
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY
+unset OPENVLA_URL OPENVLA_ENDPOINT OPENVLA_ACT_URL || true
+
+export HF_HOME=/root/autodl-tmp/hf
+export TRANSFORMERS_OFFLINE=1
+export HF_HUB_OFFLINE=1
+
+# default endpoint (adjust if you really want /act)
+: "${OPENVLA_URL:=http://127.0.0.1:8008/act_contract}"
+export OPENVLA_URL
+
+# ---- Fix known "http>" poison if it ever reappears ----
+FILES="$(grep -R -l 'http>' hand_run tools src 2>/dev/null || true)"
+if [[ -n "${FILES}" ]]; then
+  echo "[FIX] found 'http>' in files, patching..."
+  while IFS= read -r f; do
+    [[ -f "$f" ]] || continue
+    sed -i 's#http>://#http://#g; s#http>:#http:#g' "$f" || true
+  done <<< "${FILES}"
+fi
+
+# ---- Clear stale lock (pid dead) ----
+LOCK="$WS/artifacts/day07/day07_full.lock"
+if [[ -f "$LOCK" ]]; then
+  PID="$(cat "$LOCK" 2>/dev/null || true)"
+  if [[ -z "${PID}" ]] || ! ps -p "$PID" >/dev/null 2>&1; then
+    rm -f "$LOCK"
+  fi
+fi
+
+# ---- Run ----
+./hand_run down >/dev/null 2>&1 || true
+./hand_run day07_full "$@"
+
+# ---- Print latest report ----
+R="$(ls -t runs/*/ab_report.md 2>/dev/null | head -n 1 || true)"
+if [[ -n "$R" ]]; then
+  echo "[OK] latest report -> $R"
+fi

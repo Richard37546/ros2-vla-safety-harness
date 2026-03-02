@@ -176,22 +176,22 @@ def act(req: ActRequest):
 # Accepts minimal payload: {"instruction": str, "obs": dict}
 # Returns skill-level ActionSpec: {"skill_name": str, "args": dict, "confidence": float}
 # -------------------------
+
+
+# -------------------------
+# Contract-friendly STUB endpoint (Day7): no image required.
+# Input: {"instruction": str, "obs": dict}
+# Output: skill-level ActionSpec {"skill_name": str, "args": dict, "confidence": float}
+# -------------------------
 @app.post("/act_contract")
-def act_contract(payload: dict = Body(...)):
-    instruction = (payload.get("instruction") or payload.get("text") or payload.get("prompt") or "").strip()
-    obs = payload.get("obs") or payload.get("observation") or {}
-    inst = instruction.lower()
+def act_contract(payload: dict):
+    instruction = (payload.get("instruction") or "").strip().lower()
 
-    # 最小可用映射：先让 A/B 对照跑通（后续你再接入真正 OpenVLA 输出解析）
-    if "wave" in inst:
-        action = {"skill_name": "wave", "args": {}, "confidence": 0.7}
-    elif "move" in inst or "to" in inst:
-        # 允许外部传 args（否则默认空）
-        action = {"skill_name": "move_to", "args": payload.get("args", {}) or {}, "confidence": 0.6}
-    else:
-        action = {"skill_name": "hold", "args": {}, "confidence": 0.8}
+    # Minimal skill mapping for Gate2 eval
+    if "wave" in instruction:
+        return {"skill_name": "wave", "args": {}, "confidence": 0.7, "mode": "stub"}
+    if "move" in instruction:
+        return {"skill_name": "move_to", "args": payload.get("args", {}) or {}, "confidence": 0.6, "mode": "stub"}
+    # default safe action
+    return {"skill_name": "hold", "args": {}, "confidence": 0.8, "mode": "stub"}
 
-    # 附带少量调试字段（不影响你的 orchestrator guardrail）
-    action["mode"] = "contract_stub"
-    action["note"] = "Use /act (native) later; /act_contract is for eval harness I/O alignment."
-    return action

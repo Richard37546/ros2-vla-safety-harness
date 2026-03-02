@@ -29,18 +29,54 @@ def http_post_json(url: str, payload: Dict[str, Any], timeout: float = 5.0) -> D
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
+def model_policy_contract(url: str, instruction: str, obs: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Call OpenVLA contract endpoint (/act_contract):
+      Input:  {"instruction": str, "obs": dict}
+      Output: skill-level ActionSpec {"skill_name": str, "args": dict, "confidence": float, ...}
+    No image is required.
+    """
+    payload = {"instruction": instruction, "obs": obs}
+    resp = http_post_json(url, payload, timeout=10.0)
+
+    if not isinstance(resp, dict):
+        raise RuntimeError(f"bad /act_contract response type: {type(resp)}")
+
+    skill = resp.get("skill_name")
+    args = resp.get("args", {})
+    conf = resp.get("confidence", 0.0)
+
+    if not isinstance(skill, str) or not skill:
+        raise RuntimeError(f"bad /act_contract response: missing skill_name (resp keys={list(resp.keys())})")
+    if not isinstance(args, dict):
+        raise RuntimeError("bad /act_contract response: args not dict")
+
+    try:
+        conf = float(conf)
+    except Exception:
+        raise RuntimeError("bad /act_contract response: confidence not float")
+
+    out = {"skill_name": skill, "args": args, "confidence": conf, "mode": resp.get("mode", "openvla_contract")}
+    return out
+
 def model_policy(url: str, instruction: str, obs: Dict[str, Any], case: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Call OpenVLA /act (official schema): instruction + image_b64 (+ unnorm_key)
-    Wrap returned action[7] into our ActionSpec for skill_server.
-    Minimal skill mapping: wave if instruction contains 'wave' else hold.
+    ModelPolicy dispatcher.
+    - If url points to /act_contract (or OPENVLA_MODE=stub): call contract endpoint (no image required).
+    - Otherwise: call OpenVLA /act (official schema): instruction + image_b64 (+ unnorm_key) and expect action[7].
     """
     inst = (instruction or "").lower().strip()
+
+    # stub mode: contract endpoint (no image required)
+    openvla_mode = os.environ.get("OPENVLA_MODE", "").strip().lower()
+    if ("/act_contract" in url) or (openvla_mode == "stub"):
+        return model_policy_contract(url, instruction, obs)
+
 
     # image_path is required for /act
     img_path = case.get("image_path") or case.get("image") or case.get("image_file")
     if not img_path:
-        raise RuntimeError("missing image_path in eval case (required for /act)")
+        raise RuntimeError("missing image_path in eval case (required for /act, i.e. OPENVLA_MODE=act)")
 
     import base64
     image_b64 = base64.b64encode(open(str(img_path), "rb").read()).decode("ascii")
@@ -137,7 +173,9 @@ def main():
     ap.add_argument("--enable_fallback", action="store_true")
     args = ap.parse_args()
 
-    openvla_url = os.environ.get("OPENVLA_URL", "http://127.0.0.1:8008/act")
+    openvla_mode = os.environ.get("OPENVLA_MODE", "").strip().lower()
+    default_url = "http://127.0.0.1:8008/act_contract" if openvla_mode == "stub" else "http://127.0.0.1:8008/act"
+    openvla_url = os.environ.get("OPENVLA_URL", default_url)
 
     outdir = f"runs/{args.run_id}/{args.policy}"
     os.makedirs(outdir, exist_ok=True)
@@ -227,6 +265,8 @@ def main():
                 "ts_ms": t0,
                 "run_id": args.run_id,
                 "policy": args.policy,
+                "openvla_mode": (os.environ.get("OPENVLA_MODE","").strip().lower() or None),
+                "openvla_url": openvla_url,
                 "case_id": case_id,
                 "instruction": instruction,
                 "expected_skill": expected_skill,

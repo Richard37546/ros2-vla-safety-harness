@@ -50,3 +50,7 @@ install/
 # accidental literal env-var folders
 \${WS}/
 artifacts/runtime/
+
+# runtime outputs (do not commit)
+metrics/day05/
+metrics/day07/

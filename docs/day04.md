@@ -99,7 +99,7 @@ Day04 要做的升级是：**上层不再直接碰 `/robot/cmd`**（底层控制
 - Day02：底层 v0 topic 控制闭环（直接发 `/robot/cmd`）  
 - Day03：底层健康检查门禁化（证据落盘）  
 - Day04：上层控制收口到 Action（Skill API），并产结构化指标（step6 + metrics_report）  
-- Day05（对齐你的总结）：三角色同时在场 + 一个必产证据 `metrics_report_v03.json`
+- Day05：三角色同时在场 + 一个必产证据 `metrics_report_v03.json`
 
 ---
 
