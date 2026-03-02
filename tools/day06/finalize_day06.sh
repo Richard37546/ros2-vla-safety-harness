@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 set -e
 
-WS=/root/ros2_ws_real
+WS="${WS:-${WS_ROOT:-}}"
+if [ -z "$WS" ]; then
+  _SD="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  WS="$(git -C "$_SD" rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -z "$WS" ]; then WS="$_SD/../.."; fi
+fi
+WS="$(cd "$WS" && pwd)"
+
 N="${1:-5}"          # 默认跑5次 => 10个case（每次2个）
 KEEP="${2:-0}"       # KEEP=1 则不关服务
 
-# minimal anti-conda
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 unset PYTHONPATH CONDA_PREFIX CONDA_DEFAULT_ENV CONDA_SHLVL
 export ROS2CLI_NO_DAEMON=1
@@ -55,7 +61,6 @@ for t in tests:
 
     responsibility="none"
     if not success:
-        # 这条失败是我们刻意构造的非法目标 => policy_error（用于归因展示）
         responsibility="policy_error" if t["name"]=="move_to_out_of_limit" else "execution_error"
 
     rec={
@@ -87,7 +92,7 @@ v0.4 最小回归闭环：三进程门禁 + 契约测试 + trace/metrics/summary
 
 ## One-command
 \`\`\`bash
-cd /root/ros2_ws_real
+cd ${WS}
 ./hand_run day06_full
 \`\`\`
 

@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 # This file is meant to be SOURCED. Avoid `set -eo pipefail` here.
 
-export WS_ROOT="/root/ros2_ws_real"
+export WS_ROOT="${WS_ROOT:-}"
+
+# Auto-detect repo root if WS_ROOT not provided
+if [ -z "$WS_ROOT" ]; then
+  _SD="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  WS_ROOT="$(git -C "$_SD" rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -z "$WS_ROOT" ]; then
+    WS_ROOT="$_SD/../.."
+  fi
+  WS_ROOT="$(cd "$WS_ROOT" && pwd)"
+fi
 
 _print_banner() {
   echo "=============================="
@@ -28,10 +38,8 @@ sanitize_env() {
     return 1
   fi
 
-  # Some setups read COLCON_TRACE; define it to avoid 'unbound variable' in strict shells.
   export COLCON_TRACE="${COLCON_TRACE:-}"
 
-  # Ensure ros2 exists; auto-source ROS if possible
   if ! command -v ros2 >/dev/null 2>&1; then
     local ros_setup=""
     if [[ -n "${ROS_DISTRO:-}" && -f "/opt/ros/${ROS_DISTRO}/setup.bash" ]]; then
@@ -40,8 +48,6 @@ sanitize_env() {
       ros_setup="/opt/ros/humble/setup.bash"
     fi
     if [[ -n "$ros_setup" ]]; then
-      _with_nounset_off bash -lc "source '$ros_setup' >/dev/null 2>&1 || true"
-      # Actually source into current shell:
       _with_nounset_off source "$ros_setup"
     fi
   fi
@@ -51,7 +57,6 @@ sanitize_env() {
     return 1
   fi
 
-  # Source workspace overlay (this is where your error came from)
   if [[ -f "$WS_ROOT/install/setup.bash" ]]; then
     _with_nounset_off source "$WS_ROOT/install/setup.bash"
   else
