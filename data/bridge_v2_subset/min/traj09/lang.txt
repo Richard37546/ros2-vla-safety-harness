@@ -1,0 +1,2 @@
+take the red object out from the drawer and put it on the right side of the drawer
+confidence: 0.4

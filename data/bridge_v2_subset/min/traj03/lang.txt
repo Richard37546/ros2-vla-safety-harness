@@ -1,0 +1,2 @@
+take out the chicken wing in the drawer
+confidence: 0.4

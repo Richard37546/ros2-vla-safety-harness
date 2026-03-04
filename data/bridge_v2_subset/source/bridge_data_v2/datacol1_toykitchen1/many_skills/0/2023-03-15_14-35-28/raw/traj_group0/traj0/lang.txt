@@ -1,0 +1,2 @@
+move the green object in the silver bowl
+confidence: 0.8

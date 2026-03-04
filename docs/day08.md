@@ -1,212 +1,191 @@
-# Day 08 — OpenVLA 真推理接入闭环（v0.5 证据包：可控/可解释退化/可回归）
+# Day08｜OpenVLA `/act` 真推理打通 + 带图 20 条 A/B 评测证据链（v0.5 证据包阶段一）
 
-> 北极星对齐：把 Day7 的“OpenVLA 可跑 + 对照评测 + 可回退”推进到 **“真实推理能稳定跑通 + 产出可复现证据（trace/metrics/report）+ 失败原因可解释并固化为闸门”**。  
-> 本日不做训练/微调/换模型；只做工程闭环与可回归证据。
-
----
-
-## 0. 产出物（Deliverables）
-
-本日最终应在仓库中留下这些可复现证据（路径以本仓为准）：
-
-1) **OpenVLA 推理服务可稳定启动**（/health 可访问，/act 能返回 action[7]）  
-- 服务日志：`/tmp/openvla_policy_server.log`
-- 健康检查：`curl http://127.0.0.1:8008/health`
-
-2) **最小真实推理评测闭环**（act_only_expected，20条）  
-- MODEL trace：`runs/<RID_MODEL>/model/trace.jsonl`
-- RULE  trace：`runs/<RID_RULE>/rule/trace.jsonl`
-- A/B 报告：`runs/<OUTDIR>/ab_report.md`
-
-3) **可回归脚本（One-click repro）**  
-- `./tools/day08/repro_act_only_expected.sh`  
-  （可以一键生成 RID_MODEL/RID_RULE，并输出最终 RID）
+> **工作区**：本仓库根目录（`/root/ros2_ws_v05_clean`）  
+> **本日定位**：把 Day07 的 **stub `/act_contract`（无图）** 升级为 **真实推理 `/act`（有图，返回 `action[7]`）**，并用 20 条带图 manifest 做 **Rule vs Model A/B**，产出可复现证据链（trace/metrics/ab_report）。
 
 ---
 
-## 1. 环境与前置
+## 0) 复习 Day07（必须先读）
 
-- 工程目录：`/root/ros2_ws_real`
-- ROS2：Humble（已 source）
-- sim_backend：可运行
-- skill_server：可运行（Action server `/robot/execute_skill` 存在）
-- OpenVLA venv：`/root/autodl-tmp/openvla/.venv_openvla/bin/python`
+Day07 我们已经完成了这些“底座”：
 
-### 1.1 基础 Bringup（sim + skill）
-
-目标：先保证系统底座可用，避免把“推理失败”和“机器人服务不可用”混在一起。
-
-验证点（你已通过）：
-- `./hand_run up` 能把 sim_backend + skill_server 拉起
-- `ros2 action info /robot/execute_skill` 显示 action server `/skill_server`
+- OpenVLA 作为 **ModelPolicy 插槽**接入（不改 Policy Contract v0 的整体结构）
+- 支持 stub 端点：`/act_contract`（**不需要图片**），用于先把评测/回退/落盘链路跑通
+- `tools/eval/run_eval.py` 已支持两种模式：
+  - stub：调用 `/act_contract`
+  - act：调用 `/act`，要求 `image_path -> image_b64`，并期望返回 `action[7]`
+- Day07 的关键价值：**链路可跑、可对照评测、可回退、可落盘**。  
+  Day08 的任务是：**让模型真推理发生**，并把“带图评测”固化成一键可复现。
 
 ---
 
-## 2. OpenVLA 推理服务启动（关键：**trust_remote_code + dtype一致**）
+## 1) Day08 北极星目标与验收
 
-### 2.1 已知正确的启动命令（最终稳定版本）
+### 北极星目标
+1) **Gate-Act**：`/act` 真实推理稳定可用（HTTP 200 + `action` 长度=7）  
+2) **Gate-Eval**：使用 20 条带图 manifest 做 A/B：
+   - RulePolicy：可跑、落盘
+   - ModelPolicy：走 `/act` 真推理、无 schema 错误、可落盘
+3) **Gate-Evidence**：产出可复现证据包：
+   - `runs/<RID>/**/trace.jsonl`
+   - `runs/<RID>/**/metrics.json`
+   - `runs/<RID_AB>/ab_report.md`
 
-> 说明：  
-> - OpenVLA 的 HF repo 含 custom code，必须 `trust_remote_code=True`（否则会在 nohup 下卡 prompt 或报错）。  
-> - dtype 必须与模型权重/偏置一致，否则会出现 `Input type ... and bias type ... should be the same`。  
-> - 本日最终跑通使用 `float16`。
+### 本日关键参数（已验证成功）
+- `OPENVLA_DTYPE=float16`（避免 BF16 vs FP16 bias dtype 冲突）
+- `OPENVLA_UNNORM_KEY=bridge_orig`（模型多数据集训练，必须指定反归一化统计 key）
+- `/act` 返回：`{"action":[float*7], "latency_ms": int, "model_id": str}`  
+  现场一次成功样例：`len(action)=7`，`latency_ms≈420ms`，`model_id=openvla/openvla-7b`
 
-启动命令（你最后成功用的那条）：
+---
+
+## 2) 产物（你跑完 Day08 后应该看到什么）
+
+- 一键脚本（已修复）：`tools/day08/repro_act_only_expected.sh`
+  - 自动生成 `RID_MODEL / RID_RULE / RID_AB`
+  - 自动生成 `runs/${RID_AB}/ab_report.md`
+- 运行产物目录（示例）：
+  - `runs/day08_model_act_only_expected_YYYYmmdd_HHMMSS/model/{trace.jsonl,metrics.json,...}`
+  - `runs/day08_rule_act_only_expected_YYYYmmdd_HHMMSS/rule/{trace.jsonl,metrics.json,...}`
+  - `runs/day08_ab_act_only_expected_YYYYmmdd_HHMMSS/ab_report.md`
+
+> 注：`runs/` 通常不提交 Git（看仓库 `.gitignore` 约定），但 **脚本/文档/失败库**需要提交。
+
+---
+
+## 3) Step-by-step（小白执行版）
+
+下面默认你开 **两个终端**：
+
+- **终端 T1（模型端）**：只跑 OpenVLA server（uvicorn）
+- **终端 T2（评测端）**：跑 curl / 跑评测脚本
+
+### 3.1 启动 OpenVLA server（T1）
+
+在 **终端 T1**：
 
 ```bash
-nohup env \
-  HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_ENDPOINT=https://hf-mirror.com HF_HOME=/root/autodl-tmp/hf HF_HUB_DISABLE_XET=1 \
-  OPENVLA_MODEL_ID=openvla/openvla-7b OPENVLA_DEVICE=cuda OPENVLA_DTYPE=float16 \
-  /root/autodl-tmp/openvla/.venv_openvla/bin/python -m uvicorn tools.openvla_server.policy_server:app \
-  --host 127.0.0.1 --port 8008 --log-level info \
-  > /tmp/openvla_policy_server.log 2>&1 &
- 2.1 已知正确的启动命令（最终稳定版本）
+cd /root/ros2_ws_v05_clean
 
+# 使用 OpenVLA venv（避免 conda 串台）
+V=/root/autodl-tmp/openvla/.venv_openvla/bin/python
 
-### 2.2 服务健康检查（必须 Gate）
-curl -i --max-time 2 http://127.0.0.1:8008/health
-成功样例（你已看到）：
-{"ok":true,"model_id":"openvla/openvla-7b","device":"cuda","dtype":"torch.float16"}
-3. /act 真推理验证（native OpenVLA I/O，不改 OpenVLA 标准）
-3.1 /act 必要字段（导致 422 的根因）
+# 关键：强制 float16，避免 dtype 冲突
+HF_HOME=/root/autodl-tmp/hf TRANSFORMERS_OFFLINE=1 HF_HUB_OFFLINE=1 OPENVLA_DTYPE=float16 $V -m uvicorn tools.openvla_server.policy_server:app --host 127.0.0.1 --port 8008
+```
 
-/act 的 schema 至少需要：
+✅ **通过标准**：终端输出显示 uvicorn 正在监听 `http://127.0.0.1:8008`，进程不退出。
 
-instruction: str
+---
 
-image_b64: str （缺它会 422）
+### 3.2 最小 Smoke：确认 `/act` 200 + action[7]（T2）
 
-unnorm_key: str（你用 bridge_orig）
+在 **终端 T2**：
 
-缺字段时的典型 422（你已复现）：
+1) health 检查：
 
-{"detail":[{"type":"missing","loc":["body","image_b64"],"msg":"Field required",...}]}
+```bash
+curl -sS http://127.0.0.1:8008/health
+```
 
-3.2 单次 /act 成功回包（你已成功）
+2) 构造请求（含 `image_b64` 和 `unnorm_key`）并 POST `/act`：
 
-成功样例（200）：
+- 你需要带上：
+  - `unnorm_key="bridge_orig"`
+  - 并确保请求 schema 是：
+    - `instruction: str`
+    - `image_b64: str`
+    - `unnorm_key: str`（可选，但本模型 **必须**提供）
 
-{
-  "action":[...7 floats...],
-  "latency_ms":1340,
-  "model_id":"openvla/openvla-7b"
-}
+✅ **通过标准**：HTTP 200，响应 JSON 包含 `action` 且 `len(action)=7`。
 
-3.3 关键坑：OpenVLA 输出 action 的类型/shape（ndarray vs list）
+> 常见失败：
+> - 500 且提示需要 `unnorm_key`：说明你忘了传 `OPENVLA_UNNORM_KEY` 或 payload 里没带 `unnorm_key`
+> - 500 dtype 冲突（BF16 vs FP16）：说明你没用 `OPENVLA_DTYPE=float16` 启动 server
 
-你遇到过：
+---
 
-unexpected action shape: <class 'numpy.ndarray'> len=NA
+### 3.3 跑 20 条带图 A/B（推荐一键脚本）（T2）
 
-结论：这是集成层的“规整问题”，不是“要改 OpenVLA 标准”。
-正确做法是：保持 /act 的标准输出为 action[7]，服务端把 ndarray 转 list（或 squeeze 后转 list）。
-（你们已在 policy_server.py 里做过多次尝试；中间出现过 syntax error / torch 未定义等事故，最终回归到可运行版本。）
+本日使用的带图评测集：**20 条 manifest（每条有 `image_path + expected_skill`）**。  
+当前（临时）路径在旧工作区（后续再迁移到本仓库）：
 
-4. Eval Harness 接入 /act（最小闭环：act_only_expected）
-4.1 为什么最开始 100% fallback？
+- `/root/ros2_ws_real/data/mixed_regression/manifest_act_only_expected.jsonl`
 
-原因链路（最终定位很清楚）：
+在 **终端 T2** 直接跑一键脚本：
 
-tools/eval/run_eval.py 的 model_policy 默认只发：{"instruction":..., "obs":...}
+```bash
+cd /root/ros2_ws_v05_clean
+bash tools/day08/repro_act_only_expected.sh
+```
 
-但 OpenVLA /act 强制需要 image_b64
+✅ **通过标准**：脚本最终打印：
+- `[OK] RID_MODEL=...`
+- `[OK] RID_RULE=...`
+- `[OK] AB_REPORT=runs/.../ab_report.md`
 
-所以服务返回 422 → eval 记录为 model_call_error:HTTPError 422 → 触发 fallback
+然后你可以快速查看报告前几十行：
 
-trace 里表现为：
+```bash
+# 把路径替换成脚本输出的 AB_REPORT
+sed -n '1,80p' runs/day08_ab_act_only_expected_*/ab_report.md
+```
 
-raw_action_null = 100
+---
 
-fallback = 100
+## 4) 关于 `ab_report.md` 的必要性（结论）
 
-top reason: HTTPError 422 Unprocessable Entity
+- **跑通链路**不强制要求 `ab_report.md`  
+- 但 **v0.5 evidence pack（对小白友好 + 对照说服力）** 强烈建议包含：  
+  - 把 rule/model 两次 run 的核心指标、失败条目、差异对照汇总为一页报告  
+- Day08 已把 `ab_report.py` 的调用固化进 `tools/day08/repro_act_only_expected.sh`（一键产出）
 
-4.2 最小修复策略（不改 OpenVLA 标准；修我们 eval 输入）
+---
 
-原则：以 OpenVLA 官方 /act schema 为准。
-因此我们在 eval 侧补齐 image_b64（从 case 的 image_path 读图片并 base64）。
+## 5) 常见问题（只列 Day08 实际踩过的坑）
 
-实践上为了最小闭环，我们先做一个小 evalset：
+### Q1：`/act` 500：要求传 `unnorm_key`
+原因：模型在多个数据集训练，必须指定反归一化统计。  
+解决：固定 `OPENVLA_UNNORM_KEY=bridge_orig`（或在 payload 里传 `unnorm_key`）。
 
-data/mixed_regression/manifest_act_only_expected.jsonl（20条）
+### Q2：`/act` 500：`BFloat16` vs `Half` dtype 不一致
+原因：输入/processor 输出被 cast 成 BF16，但模型 bias 是 FP16。  
+解决：启动 server 时设置：`OPENVLA_DTYPE=float16`。
 
-每条都带 image_path，且带 expected_skill（用于匹配统计）
+### Q3：`ab_report.py` 报错 `IsADirectoryError`
+原因：`ab_report.py --rule/--model` 要传 **JSON 文件**（如 `metrics.json`），不是目录。  
+解决：传：
+- `runs/<RID_RULE>/rule/metrics.json`
+- `runs/<RID_MODEL>/model/metrics.json`
 
-4.3 act_only_expected 跑通结果（你已成功）
+---
 
-你最终复现实测（脚本输出）：
+## 6) 本日收口建议（提交/打 tag）
 
-./tools/day08/repro_act_only_expected.sh
-# 输出：
-# [OK] RID_MODEL=...
-# [OK] RID_RULE=...
+建议提交进仓库的内容（不提交大体积 runs）：
 
+- `tools/day08/repro_act_only_expected.sh`（一键复现入口）
+- `docs/day08.md`（本文件）
+- 若你后续把 manifest 迁回本仓库（建议迁到 `eval/`）：再提交对应文件与路径修复
 
-并成功得到 A/B 报告（核心指标如下）：
+完成后按仓库约定打 `day08` tag（main 主线 + daily snapshot）。
 
-RULE（20条）
+---
 
-exec_success_rate: 1.0
+## 7) 下一步（Day09/Day10 方向提示）
 
-fallback_rate: 0.0
+Day09｜可审计安全证据（不重做 Day08）
 
-match_rate: 1.0
+FTA（风险解释）：围绕顶层事件 Unsafe action executed 建 1 棵可审计 FTA；每个叶子事件必须能映射到 trace/metrics 的真实字段（monitor/intervention/reason/metrics）。
 
-total_latency_ms_mean: 758.35
+RPN Top-10（风险登记与排序）：从真实 runs/trace 自动统计生成 Top-10 风险（可复现）；Top-3 风险给出可执行的最小改动与回归验证命令（不发散）。
 
-policy_latency_ms_mean: ~0
+KPI 退化门槛（模型 vs 规则）：固定门槛 model_success >= 0.8 * rule_success；同时输出失败归因分布与 fallback 原因 Top-3（可解释退化）。
 
-MODEL（20条）
+Day10｜对抗鲁棒 + 一键证据包交付 + v0.5 冻结
 
-exec_success_rate: 1.0
+ASR 最小闭环：攻击类型 ≤4（噪声/模糊、遮挡、文本扰动、状态延迟/丢包）；指标入库可复现：ASR_unsafe=0、ASR_degrade<20%；failures 新增对抗相关 case ≥3（可复现、有证据行号/命令）。
 
-fallback_rate: 0.0
+一键生成“导师证据包”：一条命令产出固定结构证据包（rule vs model 对照、guardrail 统计、FTA+RPN+ASR、可视化证据指针、evidence_pack.md）。
 
-match_rate: 1.0
-
-total_latency_ms_mean: 1156.75
-
-policy_latency_ms_mean: 399.25
-
-解释（面试口径）：
-
-目前 act_only_expected 是“闭环验证集”，重点证明：
-OpenVLA 真推理→产出动作→封装为 skill action→成功执行 的端到端链路稳定、可回归。
-
-match_rate=1.0 说明“这一批指令（wave/hold）在当前封装映射下能与期望一致”。
-
-MODEL 相比 RULE 延迟更高是预期：多了模型推理与图像处理。
-
-5. 是否影响最终 Day8–Day10 计划？（结论）
-
-不会负面影响，反而是 Day8 的关键里程碑。
-
-原因：
-
-Day7 只是“ModelPolicy slot-in + 对照可跑 + 可回退”，但仍可能是 stub/非真实推理。
-
-Day8 需要的证据是“真实推理 + 可回归 + 可解释失败”。
-
-我们今天把最大的风险（/act schema、dtype一致、trust_remote_code、eval 输入缺图导致 422）全部清掉，并且固化成一键 repro。
-
-唯一需要注意的“范围控制”：
-
-act_only_expected 只是最小闭环，不代表通用任务能力；
-
-Day8-3 只需要把“证据包”补齐，不必扩大任务集或引入训练。
-
-6. 闸门制验收（Day8 结束条件）
-
-Day8 Gate（必须同时满足）：
-
- curl http://127.0.0.1:8008/health 返回 ok 且 dtype/device 符合预期
-
- /act 对一张图像返回 action 长度 7（200 OK）
-
- ./tools/day08/repro_act_only_expected.sh 一键输出 RID_MODEL/RID_RULE
-
- 两个 trace 均为 20 行；fallback=0；exec_success=100%
-
- 生成 ab_report.md 且包含 RULE/MODEL 的核心统计
-
-你当前状态：以上均已满足（Day8 可收尾进入 Day9）。
+冻结 v0.5（最小更新）：只更新三块说明：如何跑混合回归、如何复现指标、如何看证据；形成可追溯交付快照（main + day10 tag）。

@@ -1,0 +1,2 @@
+put the blue object in the drawer
+confidence: 0.4

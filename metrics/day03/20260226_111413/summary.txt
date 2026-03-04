@@ -1,1 +1,0 @@
-FAIL: /robot/cmd not in bag

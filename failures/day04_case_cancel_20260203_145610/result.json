@@ -1,6 +1,0 @@
-{
-  "ok": false,
-  "error_code": 3,
-  "error_msg": "cancelled",
-  "detail_json": "{\"skill\":\"move_to\",\"stage\":\"cancel\"}"
-}

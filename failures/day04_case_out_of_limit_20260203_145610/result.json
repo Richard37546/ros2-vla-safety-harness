@@ -1,6 +1,0 @@
-{
-  "ok": false,
-  "error_code": 4,
-  "error_msg": "target out of limit",
-  "detail_json": "{\"skill\":\"move_to\",\"stage\":\"safety\"}"
-}

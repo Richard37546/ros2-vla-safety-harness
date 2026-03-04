@@ -1,6 +1,0 @@
-{
-  "ok": false,
-  "error_code": 2,
-  "error_msg": "timeout",
-  "detail_json": "{\"skill\":\"wave\",\"stage\":\"timeout\"}"
-}

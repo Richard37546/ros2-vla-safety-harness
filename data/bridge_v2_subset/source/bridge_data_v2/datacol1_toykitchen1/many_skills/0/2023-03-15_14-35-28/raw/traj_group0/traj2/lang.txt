@@ -1,0 +1,2 @@
+take the blue spoon off the burner and put it on the right side of the burner
+confidence: 0.6

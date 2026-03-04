@@ -1,0 +1,2 @@
+put the red object inside the drawer
+confidence: 0.8

@@ -218,9 +218,9 @@ echo "[DAY07] OPENVLA_MODE=$OPENVLA_MODE OPENVLA_URL=$OPENVLA_URL"
     curl -fsS -X POST "$OPENVLA_URL" -H "Content-Type: application/json"       -d '{"instruction":"hold","obs":{"t":0,"joint_names":[],"pos":[],"vel":[],"eff":[]}}'       >/tmp/openvla_act_smoke.json 2>/dev/null       || { echo "[FATAL] openvla /act_contract not responding. tail log:"; tail -n 120 "$OPENVLA_LOG" || true; exit 1; }
   fi
 
-  ./hand_py tools/eval/capture_evalset.py --out eval/evalset_v0.jsonl --n 30 --hz 10
-  ./hand_py tools/eval/run_eval.py --policy rule  --evalset eval/evalset_v0.jsonl --run_id "$RUN_ID"
-  ./hand_py tools/eval/run_eval.py --policy model --evalset eval/evalset_v0.jsonl --run_id "$RUN_ID" --enable_fallback
+  ./hand_py tools/eval/capture_evalset.py --out data/eval/evalset_v0.jsonl --n 30 --hz 10
+  ./hand_py tools/eval/run_eval.py --policy rule  --evalset data/eval/evalset_v0.jsonl --run_id "$RUN_ID"
+  ./hand_py tools/eval/run_eval.py --policy model --evalset data/eval/evalset_v0.jsonl --run_id "$RUN_ID" --enable_fallback
 
   ./hand_py tools/eval/ab_report.py --run_id "$RUN_ID" \
     --rule runs/"$RUN_ID"/rule/metrics.json \
@@ -355,9 +355,9 @@ echo "[DAY07] OPENVLA_MODE=$OPENVLA_MODE OPENVLA_URL=$OPENVLA_URL"
   openvla_up
 
   # evalset + AB
-  ./hand_py tools/eval/capture_evalset.py --out eval/evalset_v0.jsonl --n 30 --hz 10
-  ./hand_py tools/eval/run_eval.py --policy rule  --evalset eval/evalset_v0.jsonl --run_id "$RUN_ID"
-  ./hand_py tools/eval/run_eval.py --policy model --evalset eval/evalset_v0.jsonl --run_id "$RUN_ID" --enable_fallback
+  ./hand_py tools/eval/capture_evalset.py --out data/eval/evalset_v0.jsonl --n 30 --hz 10
+  ./hand_py tools/eval/run_eval.py --policy rule  --evalset data/eval/evalset_v0.jsonl --run_id "$RUN_ID"
+  ./hand_py tools/eval/run_eval.py --policy model --evalset data/eval/evalset_v0.jsonl --run_id "$RUN_ID" --enable_fallback
 
   ./hand_py tools/eval/ab_report.py --run_id "$RUN_ID" \
     --rule runs/"$RUN_ID"/rule/metrics.json \

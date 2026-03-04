@@ -1,2 +1,0 @@
-{"ts": "2026-03-02T03:16:36Z", "event": "test", "name": "hold_success", "accepted": true, "success": true, "error_code": 0}
-{"ts": "2026-03-02T03:16:36Z", "event": "test", "name": "move_to_out_of_limit", "accepted": true, "success": false, "error_code": 4}

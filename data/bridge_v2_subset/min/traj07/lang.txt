@@ -1,0 +1,2 @@
+Close the draw
+confidence: 0.8

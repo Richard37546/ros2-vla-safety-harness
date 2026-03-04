@@ -1,0 +1,2 @@
+remove the green object from the silver pot and put at the right side of the jiko
+confidence: 0.8

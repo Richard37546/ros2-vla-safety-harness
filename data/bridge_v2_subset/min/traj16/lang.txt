@@ -1,0 +1,2 @@
+move the red object to the right side of the yellow thing
+confidence: 0.4

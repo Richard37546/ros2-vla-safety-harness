@@ -1,7 +1,0 @@
-BAG_DIR=/root/ros2_ws_real/artifacts/day02/bag_day02_20260123_225947
-METRIC_STATE_HZ=NA
-METRIC_RESP_MS_P50=NA
-LOG_SIM=/root/ros2_ws_real/artifacts/day02/sim_backend_20260123_225947.log
-LOG_CMD=/root/ros2_ws_real/metrics/day02/commander_20260123_225947.log
-LOG_BAG=/root/ros2_ws_real/artifacts/day02/bag_record_20260123_225947.log
-BAG_INFO=/root/ros2_ws_real/metrics/day02/bag_info_20260123_225947.txt

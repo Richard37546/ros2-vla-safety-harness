@@ -1,4 +1,0 @@
-/parameter_events
-/robot/cmd
-/robot/state
-/rosout

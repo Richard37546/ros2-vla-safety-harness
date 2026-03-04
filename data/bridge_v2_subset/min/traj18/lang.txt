@@ -1,0 +1,2 @@
+move red object to the lower left
+confidence: 0.8

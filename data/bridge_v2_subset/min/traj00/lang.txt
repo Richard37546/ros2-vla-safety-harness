@@ -1,0 +1,2 @@
+picks a brown object and places it inside a drawer
+confidence: 0.8

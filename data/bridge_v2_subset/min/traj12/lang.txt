@@ -1,0 +1,2 @@
+Move the blue object and place it above the red object
+confidence: 0.6

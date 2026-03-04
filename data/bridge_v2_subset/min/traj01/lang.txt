@@ -1,0 +1,2 @@
+Close the drawer
+confidence: 0.8
