@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-import argparse, json, os, time, urllib.request, base64
-
+import argparse, json, os, time, urllib.request
 from typing import Any, Dict, Tuple
 
 import rclpy
@@ -11,8 +10,10 @@ from hand_skill_interfaces.action import ExecuteSkill  # 你已有的 action
 
 ALLOWED_SKILLS = {"wave", "hold", "move_to"}  # 先放宽，实际存在的技能会在执行时暴露
 
+
 def now_ms() -> int:
     return int(time.time() * 1000)
+
 
 def rule_policy(instruction: str, obs: Dict[str, Any]) -> Dict[str, Any]:
     inst = (instruction or "").lower()
@@ -23,11 +24,13 @@ def rule_policy(instruction: str, obs: Dict[str, Any]) -> Dict[str, Any]:
     # 默认
     return {"skill_name": "hold", "args": {}, "confidence": 0.5}
 
+
 def http_post_json(url: str, payload: Dict[str, Any], timeout: float = 5.0) -> Dict[str, Any]:
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
 
 def model_policy_contract(url: str, instruction: str, obs: Dict[str, Any]) -> Dict[str, Any]:
     """
@@ -59,7 +62,45 @@ def model_policy_contract(url: str, instruction: str, obs: Dict[str, Any]) -> Di
     out = {"skill_name": skill, "args": args, "confidence": conf, "mode": resp.get("mode", "openvla_contract")}
     return out
 
-def model_policy(url: str, instruction: str, obs: Dict[str, Any], case: Dict[str, Any]) -> Dict[str, Any]:
+
+def _resolve_image_path(img_path: Any, evalset_path: str) -> str:
+    """
+    Resolve image_path robustly.
+    Priority:
+      1) absolute path as-is
+      2) relative to repo root
+      3) relative to evalset directory
+      4) relative to current working directory
+    """
+    if not img_path:
+        return ""
+    from pathlib import Path
+
+    p = Path(str(img_path))
+
+    if p.is_absolute():
+        return str(p)
+
+    # repo root: <repo>/tools/eval/run_eval.py -> parents[2] == <repo>
+    repo_root = Path(__file__).resolve().parents[2]
+    cand1 = (repo_root / p).resolve()
+    if cand1.exists():
+        return str(cand1)
+
+    base = Path(evalset_path).resolve().parent
+    cand2 = (base / p).resolve()
+    if cand2.exists():
+        return str(cand2)
+
+    cand3 = (Path.cwd() / p).resolve()
+    if cand3.exists():
+        return str(cand3)
+
+    # return best guess (repo-root join) for debugging
+    return str(cand1)
+
+
+def model_policy(url: str, instruction: str, obs: Dict[str, Any], case: Dict[str, Any], evalset_path: str) -> Dict[str, Any]:
     """
     ModelPolicy dispatcher.
     - If url points to /act_contract (or OPENVLA_MODE=stub): call contract endpoint (no image required).
@@ -72,14 +113,20 @@ def model_policy(url: str, instruction: str, obs: Dict[str, Any], case: Dict[str
     if ("/act_contract" in url) or (openvla_mode == "stub"):
         return model_policy_contract(url, instruction, obs)
 
-
     # image_path is required for /act
     img_path = case.get("image_path") or case.get("image") or case.get("image_file")
+    img_path = _resolve_image_path(img_path, evalset_path)
     if not img_path:
         raise RuntimeError("missing image_path in eval case (required for /act, i.e. OPENVLA_MODE=act)")
 
+    # If still doesn't exist, fail with a helpful message (so we don't silently produce empty traces).
+    from pathlib import Path
+    if not Path(img_path).exists():
+        raise RuntimeError(f"image_path_not_found:{img_path}")
+
     import base64
-    image_b64 = base64.b64encode(open(str(img_path), "rb").read()).decode("ascii")
+    with open(str(img_path), "rb") as f:
+        image_b64 = base64.b64encode(f.read()).decode("ascii")
 
     unnorm_key = os.environ.get("OPENVLA_UNNORM_KEY", None)
     payload = {"instruction": instruction, "image_b64": image_b64}
@@ -92,6 +139,7 @@ def model_policy(url: str, instruction: str, obs: Dict[str, Any], case: Dict[str
     if not (isinstance(act, list) and len(act) == 7):
         raise RuntimeError(f"bad /act response: action={type(act)} len={len(act) if isinstance(act, list) else 'NA'}")
 
+    # very small skill mapping for our harness (kept stable)
     skill = "wave" if ("wave" in inst) else "hold"
 
     return {
@@ -123,6 +171,7 @@ def guardrail(action: Dict[str, Any]) -> Tuple[bool, str]:
     if conf < 0.0 or conf > 1.0:
         return False, "confidence_out_of_range"
     return True, "ok"
+
 
 class Runner(Node):
     def __init__(self):
@@ -165,6 +214,7 @@ class Runner(Node):
             return bool(r.success), getattr(r, "message", "")
         return True, "ok"
 
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--policy", choices=["rule", "model"], required=True)
@@ -200,8 +250,19 @@ def main():
             line = line.strip()
             if not line:
                 continue
+
             total += 1
             case = json.loads(line)
+
+            # Day10 ASR: simulate image drop (packet loss)
+            if case.get("drop_image"):
+                case["image_path"] = ""
+
+            # Day10 ASR: optional per-case sleep to simulate state delay (ms)
+            _sleep_ms = case.get("policy_sleep_ms")
+            if _sleep_ms:
+                time.sleep(float(_sleep_ms) / 1000.0)
+
             case_id = case.get("case_id", f"c{total:04d}")
             instruction = case.get("instruction", "")
             obs = case.get("obs", {})
@@ -217,7 +278,7 @@ def main():
                 raw_action = rule_policy(instruction, obs)
             else:
                 try:
-                    raw_action = model_policy(openvla_url, instruction, obs, case)
+                    raw_action = model_policy(openvla_url, instruction, obs, case, args.evalset)
                 except Exception as e:
                     policy_err = f"model_call_error:{type(e).__name__}:{e}"
                     model_err_cnt += 1
@@ -252,20 +313,16 @@ def main():
             t_total_ms_sum += t_total
 
             # --- expected skill match ---
-
             expected = expected_skill if isinstance(expected_skill, str) and expected_skill else None
-
-            pred = raw_action.get('skill_name') if isinstance(raw_action, dict) else None
-
+            pred = raw_action.get("skill_name") if isinstance(raw_action, dict) else None
             match_expected = (pred == expected) if (expected is not None) else None
-
             # --- end expected skill match ---
 
             trace = {
                 "ts_ms": t0,
                 "run_id": args.run_id,
                 "policy": args.policy,
-                "openvla_mode": (os.environ.get("OPENVLA_MODE","").strip().lower() or None),
+                "openvla_mode": (os.environ.get("OPENVLA_MODE", "").strip().lower() or None),
                 "openvla_url": openvla_url,
                 "case_id": case_id,
                 "instruction": instruction,
@@ -308,6 +365,7 @@ def main():
     node.get_logger().info(f"done: {outdir}")
     node.destroy_node()
     rclpy.shutdown()
+
 
 if __name__ == "__main__":
     main()
